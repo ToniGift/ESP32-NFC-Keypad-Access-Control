@@ -1,17 +1,17 @@
+#include "config.h"
 #include <WiFi.h>
 #include <Wire.h>
 #include <PubSubClient.h>
 #include <Adafruit_PN532.h>
 
 // Wi-Fi credentials
-const char* ssid = "moto g(30)_2775";
-const char* password = "12345677";
+const char* ssid = WIFI_SSID;
+const char* password = WIFI_PASSWORD;
 
 // MQTT Broker details
-const char* mqtt_server = "192.168.109.241";  // Use the Raspberry Pi's IP address
-const int mqtt_port = 1883;
-const char* mqtt_topic_nfc = "esp32/data";
-const char* mqtt_topic_keypad = "esp32/keypad";
+const char* mqtt_server = MQTT_HOST;  // Use the Raspberry Pi's IP address
+const int mqtt_port = MQTT_PORT;
+const char* mqtt_topic = "esp32/data";
 
 WiFiClient espClient;
 PubSubClient client(espClient);
@@ -37,7 +37,7 @@ void setup() {
 
     // Initialize I2C
     Wire.begin(SDA_PIN, SCL_PIN);
-    
+
     // Connect to Wi-Fi
     Serial.println("Connecting to Wi-Fi...");
     WiFi.begin(ssid, password);
@@ -52,7 +52,7 @@ void setup() {
     client.setServer(mqtt_server, mqtt_port);
     while (!client.connected()) {
         Serial.print("Attempting MQTT connection...");
-        if (client.connect("ESP32Client")) {
+        if (client.connect(MQTT_CLIENT_ID)) {
             Serial.println("Connected to MQTT Broker!");
         } else {
             Serial.print("MQTT connection failed. Error: ");
@@ -90,22 +90,14 @@ void readNFC() {
 
     if (nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLength)) {
         Serial.print("NFC Tag UID: ");
-        String tagData = "";
+        String tagData = "NFC:";
         for (uint8_t i = 0; i < uidLength; i++) {
             Serial.print(uid[i], HEX);
             Serial.print(" ");
             tagData += String(uid[i], HEX);
         }
         Serial.println();
-
-        if (client.connected()) {
-            Serial.println("Sending NFC data to MQTT...");
-            client.publish(mqtt_topic_nfc, tagData.c_str());
-            Serial.println("Data sent: " + tagData);
-        } else {
-            Serial.println("MQTT Disconnected! Reconnecting...");
-            reconnectMQTT();
-        }
+        sendData(tagData);
     }
 }
 
@@ -114,7 +106,7 @@ void readKeypad() {
     delayMicroseconds(2);
     digitalWrite(KEYPAD_SCL, HIGH);
     delayMicroseconds(2);
-    
+
     int key = 0;
     for (int i = 0; i < 16; i++) {
         if (!digitalRead(KEYPAD_SDO)) {
@@ -126,23 +118,23 @@ void readKeypad() {
         digitalWrite(KEYPAD_SCL, HIGH);
         delayMicroseconds(2);
     }
-    
+
     if (key > 0) {
         Serial.print("Key Pressed: ");
         Serial.println(key);
         keypadInput += String(key);
         if (keypadInput.length() >= maxKeypadDigits) {
-            sendKeypadData();
+            sendData("Keypad:" + keypadInput);
             keypadInput = "";
         }
     }
 }
 
-void sendKeypadData() {
+void sendData(String data) {
     if (client.connected()) {
-        Serial.println("Sending keypad data to MQTT...");
-        client.publish(mqtt_topic_keypad, keypadInput.c_str());
-        Serial.println("Keypad Data Sent: " + keypadInput);
+        Serial.println("Sending data to MQTT...");
+        client.publish(mqtt_topic, data.c_str());
+        Serial.println("Data Sent: " + data);
     } else {
         Serial.println("MQTT Disconnected! Reconnecting...");
         reconnectMQTT();
@@ -152,7 +144,7 @@ void sendKeypadData() {
 void reconnectMQTT() {
     while (!client.connected()) {
         Serial.print("Attempting to reconnect to MQTT...");
-        if (client.connect("ESP32Client")) {
+        if (client.connect(MQTT_CLIENT_ID)) {
             Serial.println("Reconnected to MQTT Broker!");
         } else {
             Serial.print("MQTT reconnection failed. Error: ");

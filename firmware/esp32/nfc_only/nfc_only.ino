@@ -1,15 +1,16 @@
+#include "config.h"
 #include <WiFi.h>
 #include <Wire.h>
 #include <PubSubClient.h>
 #include <Adafruit_PN532.h>
 
 // Wi-Fi credentials
-const char* ssid = "moto g(30)_2775";
-const char* password = "12345677";
+const char* ssid = WIFI_SSID;
+const char* password = WIFI_PASSWORD;
 
 // MQTT Broker details
-const char* mqtt_server = "192.168.109.241";  // Use the Raspberry Pi's IP address
-const int mqtt_port = 1883;
+const char* mqtt_server = MQTT_HOST;  // Use the Raspberry Pi's IP address
+const int mqtt_port = MQTT_PORT;
 const char* mqtt_topic = "esp32/data";
 
 WiFiClient espClient;
@@ -45,7 +46,7 @@ void setup() {
     client.setServer(mqtt_server, mqtt_port);
     while (!client.connected()) {
         Serial.print("Attempting MQTT connection...");
-        if (client.connect("ESP32Client")) {
+        if (client.connect(MQTT_CLIENT_ID)) {
             Serial.println("Connected to MQTT Broker!");
         } else {
             Serial.print("MQTT connection failed. Error: ");
@@ -97,7 +98,7 @@ void loop() {
 void reconnectMQTT() {
     while (!client.connected()) {
         Serial.print("Attempting to reconnect to MQTT...");
-        if (client.connect("ESP32Client")) {
+        if (client.connect(MQTT_CLIENT_ID)) {
             Serial.println("Reconnected to MQTT Broker!");
         } else {
             Serial.print("MQTT reconnection failed. Error: ");
